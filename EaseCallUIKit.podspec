@@ -8,7 +8,7 @@
 
 Pod::Spec.new do |s|
   s.name             = 'EaseCallUIKit'
-  s.version          = '4.26.0'
+  s.version          = '5.0.0'
   s.summary          = 'A short description of EaseCallUIKit.'
 
 # This description is used to generate tags and improve search results.
@@ -42,7 +42,7 @@ TODO: Add long description of the pod here.
   # s.public_header_files = 'Pod/Classes/**/*.h'
   s.frameworks = 'UIKit', 'Foundation', 'Combine', 'AudioToolbox', 'AVFoundation','AVKit', 'CoreMedia', 'CoreVideo', 'CoreGraphics'
   
-  s.dependency 'HyphenateChat', '4.26.0'
+  s.dependency 'HyphenateChat', '5.0.0'
   s.dependency 'ShengwangRtcEngine_iOS/RtcBasic', '4.6.2'
 
   s.test_spec 'Resources' do |test_spec|

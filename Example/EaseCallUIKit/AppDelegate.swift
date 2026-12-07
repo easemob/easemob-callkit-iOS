@@ -24,7 +24,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // 完整示例见 TokenProviderViewController。
         let option = ChatSDKOptions(appkey: AppKey)
         option.enableConsoleLog = true
-        option.isAutoLogin = false//此处只是示例项目，真实使用时参考环信Demo源码，自动登录更方便
         ChatClient.shared().initializeSDK(with: option)
         let config = CallKitConfig()
         config.enablePIPOn1V1VideoScene = true
