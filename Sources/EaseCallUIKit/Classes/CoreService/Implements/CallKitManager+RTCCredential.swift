@@ -146,7 +146,6 @@ extension CallKitManager {
             let configuredAppID = ChatClient.shared().options.appId ?? ""
             let resolvedAppID = configuredAppID.isEmpty ? appID : configuredAppID
             let currentUserID = ChatClient.shared().currentUsername
-            let now = Int64(Date().timeIntervalSince1970)
             if let cached = $rtcCredentialCache.withValue({ $0 }),
                cached.appID == resolvedAppID,
                cached.userID == currentUserID {
@@ -156,15 +155,9 @@ extension CallKitManager {
                 if cached.token.isEmpty && !config.disableRTCTokenValidation {
                     return try await credentialFromIMSDK(failedCredential: cached)
                 }
-                if cached.expiration == 0 { return cached }
-                let remaining = cached.expiration - now
-                if remaining > 300 && !reason.forcesRefresh { return cached }
-                do {
-                    return try await credentialFromIMSDK(failedCredential: cached)
-                } catch {
-                    if remaining > 0 && reason != .rtcExpired { return cached }
-                    throw error
-                }
+                // IM SDK 路径不做本地过期时间判断，Token 过期交由声网回调（.rtcWillExpire / .rtcExpired）触发刷新
+                if !reason.forcesRefresh { return cached }
+                return try await credentialFromIMSDK(failedCredential: cached)
             }
             return try await credentialFromIMSDK(failedCredential: nil)
         }
@@ -179,7 +172,10 @@ extension CallKitManager {
                 if config.disableRTCTokenValidation { return cached }
                 return try await requestRTCCredential(failedCredential: cached)
             }
-            if cached.expiration == 0 { return cached }
+            if cached.expiration == 0 {
+                if !reason.forcesRefresh { return cached }
+                return try await requestRTCCredential(failedCredential: cached)
+            }
             let remaining = cached.expiration - now
             if remaining > 300 && !reason.forcesRefresh { return cached }
             do {
@@ -344,19 +340,15 @@ extension CallKitManager {
                                 userInfo: [NSLocalizedDescriptionKey: error.errorDescription ?? "RTC token request failed."]
                             ))
                         } else {
+                            consoleLogInfo("RTC token:\(token ?? "") expiration:\(expiration)", type: .debug)
                             continuation.resume(returning: CallRTCTokenInfo(uid: UInt32(uid), token: token ?? "", expiration: Int64(expiration)))
                         }
                     }
                 }
                 try Task.checkCancellation()
                 guard info.uid > 0 else { throw RTCCredentialFailure.invalidUID }
-                guard info.expiration >= 0 else { throw RTCCredentialFailure.invalidCredential }
                 guard self.config.disableRTCTokenValidation || !info.token.isEmpty else {
                     throw RTCCredentialFailure.invalidCredential
-                }
-                let now = Int64(Date().timeIntervalSince1970)
-                guard info.expiration == 0 || info.expiration > now else {
-                    throw RTCCredentialFailure.expired
                 }
                 guard self.tokenProvider == nil,
                       self.appID == resolvedAppID,
@@ -369,7 +361,8 @@ extension CallKitManager {
                         throw RTCCredentialFailure.tokenNotRenewed
                     }
                 }
-                let record = RTCCredentialRecord(appID: resolvedAppID, userID: userID, uid: info.uid, token: info.token, expiration: info.expiration, generation: generation)
+                // IM SDK 路径不依赖本地过期时间定时刷新，expiration 置 0，过期统一由声网回调触发刷新
+                let record = RTCCredentialRecord(appID: resolvedAppID, userID: userID, uid: info.uid, token: info.token, expiration: 0, generation: generation)
                 let accepted = self.$rtcCredentialCache.modify { current -> Bool in
                     guard current == nil || current!.generation <= generation else { return false }
                     current = record
@@ -378,7 +371,6 @@ extension CallKitManager {
                 guard accepted else { throw RTCCredentialFailure.staleRequest }
                 UserDefaults.standard.removeObject(forKey: "CallKitManager.token")
                 UserDefaults.standard.removeObject(forKey: "CallKitManager.currentUserRTCUID")
-                self.scheduleRTCCredentialRefresh(for: record)
                 return record
             }
             let newState = RTCCredentialRequestState(id: id, appID: resolvedAppID, userID: userID, isStrict: isStrict, task: task)
