@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "EaseCallUIKit", targets: ["EaseCallUIKit"])
     ],
     dependencies: [
-        .package(url: "https://github.com/easemob/HyphenateChat_iOS.git", exact: "5.0.0"),
+        .package(url: "https://github.com/easemob/HyphenateChat_iOS.git", exact: "5.2.0"),
         .package(url: "https://github.com/Shengwang-Lab/ShengwangRtcEngine_iOS.git", exact: "4.6.2")
     ],
     targets: [
