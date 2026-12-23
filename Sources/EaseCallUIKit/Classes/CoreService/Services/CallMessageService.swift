@@ -12,6 +12,10 @@ import AgoraRtcKit
     case singleAudio// 单音频通话
     case singleVideo// 单视频通话
     case groupCall// 群组音频视频通话
+
+    var usesVideo: Bool {
+        self == .singleVideo || self == .groupCall
+    }
 }
 
 @objc public enum CallState: UInt {
