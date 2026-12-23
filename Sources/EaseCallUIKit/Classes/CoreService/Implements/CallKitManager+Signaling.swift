@@ -264,9 +264,6 @@ extension CallKitManager: ChatEventsListener {
                                 if currentDeviceId == calleeDevId {//确认自己被叫
                                     switch result {
                                     case kAcceptResult:
-//                                        if call.type == .singleVideo {
-//                                            self.setupLocalVideo()
-//                                        }
                                         if call.type != .singleAudio {
                                                 if #available(iOS 17.4, *),CallKitManager.shared.config.enableVOIP {
                                                     LiveCommunicationManager.shared.endCall()
@@ -1611,13 +1608,11 @@ extension CallKitManager: CallMessageService {
     
     private func joinWithToken(channelName: String, uid: UInt32, completion: @escaping ((Bool) -> Void)) {
         
-        let config = AgoraRtcChannelMediaOptions()
-        config.autoSubscribeAudio = true
-        config.autoSubscribeVideo = true
-        config.publishCameraTrack = true
-        config.publishMicrophoneTrack = true
-        config.clientRoleType = .broadcaster
-        config.channelProfile = .liveBroadcasting
+        let config = Self.channelMediaOptions(for: callInfo?.type)
+        if callInfo?.type == .singleAudio {
+            // The shared engine may still have video enabled from a previous call.
+            engine?.disableVideo()
+        }
         let currentUser = ChatClient.shared().currentUsername ?? ""
         consoleLogInfo("\(currentUser) joining channel: \(channelName) with uid: \(uid) token:\(String(describing: self.token)) self.config.disableRTCTokenValidation:\(self.config.disableRTCTokenValidation)", type: .debug)
         let joinToken = self.config.disableRTCTokenValidation ? nil:self.token
@@ -1632,12 +1627,10 @@ extension CallKitManager: CallMessageService {
                 })
             }
             if let call = self.callInfo {
-                if call.type == .singleVideo || call.type == .groupCall {
+                if call.type.usesVideo {
                     self.checkCameraPermission()
-                    self.checkMicrophonePermission()
-                } else {
-                    self.checkMicrophonePermission()
                 }
+                self.checkMicrophonePermission()
             }
             completion(true)
         }) ?? 0

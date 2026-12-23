@@ -54,8 +54,21 @@ extension CallKitManager: CallActionService {
         consoleLogInfo("muteLocalVideoStream result: \(String(describing: result)) previewResult:\("String(describing: previewResult)")", type: .debug)
     }
     
+    static func channelMediaOptions(for type: CallType?) -> AgoraRtcChannelMediaOptions {
+        let options = AgoraRtcChannelMediaOptions()
+        let usesVideo = type?.usesVideo ?? false
+        options.autoSubscribeAudio = true
+        options.autoSubscribeVideo = usesVideo
+        options.publishCameraTrack = usesVideo
+        options.publishMicrophoneTrack = true
+        options.clientRoleType = .broadcaster
+        options.channelProfile = .liveBroadcasting
+        return options
+    }
+
     /// Set up local video capturing and rendering
     func setupLocalVideo() {
+        guard callInfo?.type.usesVideo == true else { return }
         self.engine?.enableVideo()
         self.engine?.enableAudio()
         if let call = self.callInfo {
@@ -234,13 +247,7 @@ extension CallKitManager: AgoraRtcEngineDelegate {
                         let rtcToken = token ?? ""
                         self.token = rtcToken
                         self.currentUserRTCUID = UInt32(uid)
-                        let options: AgoraRtcChannelMediaOptions = AgoraRtcChannelMediaOptions()
-                        options.autoSubscribeAudio = true
-                        options.autoSubscribeVideo = true
-                        options.publishCameraTrack = true
-                        options.publishMicrophoneTrack = true
-                        options.clientRoleType = .broadcaster
-                        options.channelProfile = .liveBroadcasting
+                        let options = Self.channelMediaOptions(for: self.callInfo?.type)
                         options.token = rtcToken
                         // Update the channel with the new token
                         let result = self.engine?.updateChannelEx(with: options, connection: AgoraRtcConnection(channelId: channelName, localUid: Int(uid)))
