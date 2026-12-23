@@ -746,6 +746,8 @@ extension CallKitManager: CallMessageService {
             // Show call UI first
             var callVC: UIViewController
             if type == .singleVideo {
+                // A previous audio call may have disabled video on the shared engine.
+                self.engine?.enableVideo()
                 self.engine?.startPreview()
                 callVC = Call1v1VideoViewController(role: .caller)
             } else {
